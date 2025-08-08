@@ -21,3 +21,6 @@
 - Respect target sites' Terms of Service when fetching HTML.
 - The proxy returns raw HTML only, no scripts or assets are proxied.
 - You can easily harden the proxy by whitelisting your own domains.
+
+
+**Update:** The proxy now URL-encodes the target (`encodeURIComponent`) to handle links with query parameters like `?utm=...`.

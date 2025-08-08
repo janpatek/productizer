@@ -396,7 +396,7 @@
         return await res.text();
       }catch(err){
         if(!state.proxyPrefix) throw err;
-        const proxied = state.proxyPrefix + url;
+        const proxied = state.proxyPrefix + encodeURIComponent(url);
         const res2 = await fetch(proxied);
         if(!res2.ok) throw new Error('Proxy HTTP '+res2.status);
         return await res2.text();
