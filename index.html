@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Productizer — Ad Image Generator</title>
+  <style>
+    :root{
+      --bg:#080A12; --panel:#0F1324; --panel-2:#12162b; --ink:#E6ECFF; --muted:#8B93B0;
+      --acc:#6F7DFF; --acc2:#13E3A2; --danger:#ff5c7a; --ok:#16c47f;
+      --radius:20px; --radius-sm:12px; --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,'Helvetica Neue','Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;background:radial-gradient(1200px 800px at 80% -10%,#182044 0%,rgba(24,32,68,0) 60%),linear-gradient(160deg,#05060c 0%,#0a0d1a 50%,#05060c 100%);color:var(--ink)}
+    a{color:var(--acc)}
+    .wrap{max-width:1200px;margin:0 auto;padding:28px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;box-shadow:var(--shadow)}
+    .logo svg{filter:drop-shadow(0 6px 12px rgba(0,0,0,.4))}
+    h1{font-size:22px;margin:0;letter-spacing:.4px;font-weight:700}
+    .subtitle{color:var(--muted);font-size:13px;margin-top:4px}
+    .card{background:linear-gradient(180deg,var(--panel),var(--panel-2));border:1px solid #1c2142;border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+    .grid{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}
+
+    /* URL form */
+    .urlbar{display:flex;gap:10px}
+    .input{flex:1;background:#0B0F1F;border:1px solid #21274b;border-radius:14px;padding:16px 14px;color:var(--ink);font-size:15px;outline: none;box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02)}
+    .btn{background:linear-gradient(135deg,var(--acc),var(--acc2));border:none;color:#0a0d1a;padding:14px 18px;border-radius:14px;font-weight:700;cursor:pointer;box-shadow: 0 8px 20px rgba(19,227,162,.25);transition: transform .08s ease}
+    .btn:active{transform:translateY(1px)}
+    .btn.secondary{background:#12173a;color:var(--ink);border:1px solid #2a3268;box-shadow:none}
+
+    /* Info */
+    .row{display:flex;gap:16px;flex-wrap:wrap}
+    .pill{border:1px solid #2a3268;background:#0d1230;border-radius:999px;padding:8px 12px;color:var(--muted);font-size:12px}
+
+    /* Product preview */
+    .product{display:grid;grid-template-columns:120px 1fr;gap:16px}
+    .product img{width:120px;height:120px;object-fit:cover;border-radius:12px;border:1px solid #1c2142}
+    .meta h3{margin:0 0 4px 0}
+    .meta .small{color:var(--muted);font-size:13px}
+
+    /* Canvas panel */
+    .canvases{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:10px}
+    canvas{width:100%;background:#0b0f1f;border:1px solid #222a58;border-radius:12px}
+
+    /* Controls */
+    .controls{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .controls .stack{display:flex;flex-direction:column;gap:8px}
+    label{font-size:12px;color:var(--muted)}
+    select,.text,.num{background:#0B0F1F;border:1px solid #21274b;border-radius:12px;padding:10px 12px;color:var(--ink);font-size:14px;outline:none}
+    textarea.text{min-height:84px}
+
+    .footer{margin-top:24px;display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px}
+    .kbd{border:1px solid #384079;background:#0b102d;border-bottom-width:3px;padding:2px 6px;border-radius:8px;color:#cdd5ff}
+
+    .hidden{display:none}
+
+    .note{font-size:12px;color:#a9b3dc}
+
+    .two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+    .badge{display:inline-flex;gap:6px;align-items:center;padding:8px 10px;border:1px solid #21306b;border-radius:12px;background:#0c1437;color:#cfe1ff;font-size:12px}
+
+    .templates{display:flex;gap:8px;flex-wrap:wrap}
+    .chip{border:1px solid #26306b;background:#0d1436;color:#cfe1ff;padding:8px 12px;border-radius:999px;cursor:pointer}
+    .chip.active{background:linear-gradient(90deg,rgba(111,125,255,.22),rgba(19,227,162,.22));border-color:#3850ff}
+
+    .divider{height:1px;background:#1c2142;margin:10px 0}
+
+    .toast{position:fixed;right:16px;bottom:16px;background:#0b122f;border:1px solid #253173;border-radius:12px;padding:10px 14px;color:#dbe4ff;box-shadow:var(--shadow);opacity:0;transform:translateY(8px);transition:opacity .2s ease, transform .2s ease}
+    .toast.show{opacity:1;transform:none}
+
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M4 12L10 4L14 8L20 2" stroke="white" stroke-width="2" stroke-linecap="round"/>
+            <path d="M4 20L11 11" stroke="white" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Productizer</h1>
+          <div class="subtitle">Generate high‑performing social assets from a single product URL.</div>
+        </div>
+      </div>
+      <div class="row">
+        <span class="pill">META</span>
+        <span class="pill">Instagram</span>
+        <span class="pill">TikTok</span>
+      </div>
+    </header>
+
+    <!-- Landing / URL Input -->
+    <section class="card" id="landing">
+      <form id="urlForm" class="urlbar" autocomplete="off">
+        <input class="input" id="productUrl" placeholder="Paste product URL (https://store.com/product/123)" required />
+        <button class="btn" type="submit">Fetch</button>
+        <button class="btn secondary" type="button" id="demoBtn">Try demo</button>
+      </form>
+      <div class="note" style="margin-top:10px">Heads‑up: Browser security (CORS) can block scraping. Productizer will first try <code>fetch()</code> directly, then fall back to a proxy if you set one in <span class="kbd">Settings ▸ CORS Proxy</span>.</div>
+    </section>
+
+    <div class="grid" style="margin-top:16px">
+      <!-- Left: Product + Generative Controls -->
+      <section class="card">
+        <div class="row" style="align-items:center;justify-content:space-between">
+          <div class="badge"><span>1</span> Product</div>
+          <div class="row">
+            <button class="btn secondary" id="settingsBtn" type="button">Settings</button>
+            <button class="btn" id="generateBtn" type="button" disabled>Generate Variations</button>
+          </div>
+        </div>
+        <div class="divider"></div>
+
+        <div id="productBox" class="product hidden">
+          <img id="prodImg" alt="product image" />
+          <div class="meta">
+            <h3 id="prodTitle">—</h3>
+            <div class="small" id="prodPrice">—</div>
+            <div class="small" id="prodBrand">—</div>
+            <div class="small" id="prodDesc" style="margin-top:8px;max-height:60px;overflow:auto">—</div>
+            <div class="row" style="margin-top:10px">
+              <span class="pill" id="paletteA">#—</span>
+              <span class="pill" id="paletteB">#—</span>
+              <span class="pill" id="paletteC">#—</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="controls" class="controls hidden" style="margin-top:16px">
+          <div class="stack">
+            <label for="template">Template</label>
+            <div class="templates" id="templateChips"></div>
+          </div>
+          <div class="stack">
+            <label for="size">Size</label>
+            <select id="size">
+              <option value="1080x1080">Instagram 1:1 — 1080×1080</option>
+              <option value="1080x1350">Instagram 4:5 — 1080×1350</option>
+              <option value="1080x1920">Stories/Reels — 1080×1920</option>
+              <option value="1200x628">Meta Link Ad — 1200×628</option>
+              <option value="1920x1080">TikTok 16:9 — 1920×1080</option>
+            </select>
+          </div>
+
+          <div class="stack">
+            <label>Primary headline</label>
+            <input id="headline" class="text" placeholder="e.g. Save 20% today" />
+          </div>
+
+          <div class="stack">
+            <label>Body copy / description</label>
+            <textarea id="body" class="text" placeholder="Short punchy benefits. Avoid fluff."></textarea>
+          </div>
+
+          <div class="two-col">
+            <div class="stack">
+              <label>CTA</label>
+              <select id="cta">
+                <option>Shop now</option>
+                <option>Buy now</option>
+                <option>Get offer</option>
+                <option>Learn more</option>
+                <option>Try it</option>
+              </select>
+            </div>
+            <div class="stack">
+              <label>Discount (optional)</label>
+              <input id="discount" class="text" placeholder="e.g. -20%" />
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="stack">
+              <label>Accent color</label>
+              <input type="color" id="accent" />
+            </div>
+            <div class="stack">
+              <label>Logo URL (optional)</label>
+              <input id="logoUrl" class="text" placeholder="https://site.com/logo.png or /favicon.ico" />
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:8px">
+            <button class="btn" id="renderBtn" type="button">Render</button>
+            <button class="btn secondary" id="downloadBtn" type="button">Download PNGs</button>
+            <button class="btn secondary" id="copyCaptionsBtn" type="button">Copy Captions</button>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- Right: Output canvases and captions -->
+      <section class="card">
+        <div class="row" style="align-items:center;justify-content:space-between">
+          <div class="badge"><span>2</span> Output</div>
+        </div>
+        <div class="divider"></div>
+        <div class="canvases" id="canvases">
+          <canvas id="c1"></canvas>
+          <canvas id="c2"></canvas>
+        </div>
+        <div style="margin-top:12px">
+          <label>Suggested cross‑platform captions</label>
+          <textarea id="captions" class="text" placeholder="Captions will appear here after Generate." style="width:100%;min-height:150px"></textarea>
+        </div>
+      </section>
+    </div>
+
+    <!-- Settings Modal -->
+    <dialog id="settings" class="card" style="max-width:720px;width:100%;border:none">
+      <h3 style="margin:0 0 8px 0">Settings</h3>
+      <div class="note">Set a CORS proxy to fetch product pages that block direct requests. Example: <code>https://r.jina.ai/http://</code> (read‑only) or self‑hosted proxies. Use responsibly and comply with target site TOS.</div>
+      <div class="two-col" style="margin-top:10px">
+        <div class="stack">
+          <label>HTML Fetch Prefix (CORS proxy)</label>
+          <input id="proxyPrefix" class="text" placeholder="https://your-proxy.example/fetch/" />
+        </div>
+        <div class="stack">
+          <label>Palette Source (image URL, optional)</label>
+          <input id="paletteImg" class="text" placeholder="Leave empty to use product image" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px;justify-content:flex-end">
+        <button class="btn secondary" onclick="document.getElementById('settings').close()">Close</button>
+      </div>
+    </dialog>
+
+    <div class="footer">
+      <div>💡 Tip: After render, click <span class="kbd">Download PNGs</span> to export all canvases for upload.</div>
+      <div>Made for marketers — no design skills needed.</div>
+    </div>
+
+  </div>
+
+  <div id="toast" class="toast">Copied!</div>
+
+  <script>
+    // ------- Utilities -------
+    const $ = (s)=>document.querySelector(s);
+    const el = (tag, attrs={})=>Object.assign(document.createElement(tag),attrs);
+
+    function showToast(msg="Copied!"){
+      const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+      setTimeout(()=>t.classList.remove('show'), 1300);
+    }
+
+    function parseJSONLD(doc){
+      const scripts = Array.from(doc.querySelectorAll('script[type="application/ld+json"]'));
+      let product = null;
+      for(const s of scripts){
+        try{
+          const data = JSON.parse(s.textContent.trim());
+          const arr = Array.isArray(data)?data:[data];
+          for(const item of arr){
+            if((item['@type']||'').toLowerCase()==='product') product=item;
+            if(item['@graph']){
+              for(const g of item['@graph']) if((g['@type']||'').toLowerCase()==='product') product=g;
+            }
+          }
+        }catch{ /* ignore */ }
+      }
+      return product;
+    }
+
+    function extractMeta(doc){
+      const get = (prop)=>doc.querySelector(`meta[property='${prop}'], meta[name='${prop}']`)?.getAttribute('content');
+      return {
+        title: get('og:title') || doc.querySelector('title')?.textContent?.trim(),
+        description: get('og:description') || doc.querySelector('meta[name="description"]')?.getAttribute('content'),
+        image: get('og:image'),
+        site: get('og:site_name') || location.hostname,
+      };
+    }
+
+    function hex(c){return '#'+c.map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()}
+
+    async function dominantColorsFromImage(imgUrl){
+      // Simple color sampler (center + corners)
+      return new Promise((resolve)=>{
+        const img = new Image(); img.crossOrigin = 'anonymous'; img.src = imgUrl;
+        img.onload = ()=>{
+          const cv = document.createElement('canvas'); const cx = cv.getContext('2d');
+          cv.width = img.naturalWidth; cv.height = img.naturalHeight; cx.drawImage(img,0,0);
+          const pts = [
+            [cv.width/2|0, cv.height/2|0], [5,5], [cv.width-6,6], [6,cv.height-6], [cv.width-6,cv.height-6]
+          ];
+          const cols=[];
+          for(const [x,y] of pts){
+            const d = cx.getImageData(x,y,1,1).data; cols.push([d[0],d[1],d[2]])
+          }
+          // Deduplicate-ish
+          const uniq=[];
+          for(const c of cols){
+            if(!uniq.some(u=>Math.hypot(u[0]-c[0],u[1]-c[1],u[2]-c[2])<20)) uniq.push(c);
+          }
+          resolve(uniq.map(hex).slice(0,3));
+        };
+        img.onerror = ()=> resolve(['#6F7DFF','#13E3A2','#E6ECFF']);
+      })
+    }
+
+    function fitText(ctx, text, maxWidth, fontBase){
+      let size = fontBase;
+      ctx.font = `bold ${size}px Inter, system-ui`;
+      while(ctx.measureText(text).width > maxWidth && size>10){
+        size -= 1; ctx.font = `bold ${size}px Inter, system-ui`;
+      }
+      return size;
+    }
+
+    function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+      const words = (text||'').split(/\s+/); let line = ''; let yy=y;
+      for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + ' ';
+        const metrics = ctx.measureText(testLine);
+        const testWidth = metrics.width;
+        if (testWidth > maxWidth && n > 0) {
+          ctx.fillText(line, x, yy);
+          line = words[n] + ' ';
+          yy += lineHeight;
+        } else { line = testLine; }
+      }
+      ctx.fillText(line, x, yy);
+      return yy + lineHeight;
+    }
+
+    function getSize(value){
+      const [w,h] = value.split('x').map(n=>parseInt(n,10));
+      return {w,h};
+    }
+
+    function gradient(ctx, w, h, acc){
+      const g = ctx.createLinearGradient(0,0,w,h);
+      g.addColorStop(0, acc);
+      g.addColorStop(1, '#0b0f1f');
+      return g;
+    }
+
+    function sanitize(str){ return (str||'').replace(/[\n\r]+/g,' ').trim(); }
+
+    // ------- State -------
+    const state = {
+      product: null,
+      images: [],
+      brand:{name:null, logo:null},
+      palette:['#6F7DFF','#13E3A2','#E6ECFF'],
+      proxyPrefix: '',
+      captions: ''
+    };
+
+    // Templates registry
+    const TEMPLATES = [
+      {id:'neo', name:'Neo Grid', hint:'Hi‑tech cards + neon grid'},
+      {id:'gloss', name:'Gloss Card', hint:'Big product, glossy glass card'},
+      {id:'minimal', name:'Minimal Banner', hint:'Clean layout, strong CTA'},
+      {id:'poster', name:'Poster Bold', hint:'Full‑bleed product + huge headline'}
+    ];
+
+    // ------- DOM hooks -------
+    const urlForm = $('#urlForm');
+    const productBox = $('#productBox');
+    const controls = $('#controls');
+    const canvases = [$('#c1'), $('#c2')];
+
+    const templateChips = $('#templateChips');
+    let currentTemplate = 'neo';
+
+    function renderTemplateChips(){
+      templateChips.innerHTML='';
+      for(const t of TEMPLATES){
+        const chip = el('button',{className:'chip'+(t.id===currentTemplate?' active':''), type:'button'});
+        chip.textContent = t.name; chip.title = t.hint; chip.onclick = ()=>{ currentTemplate=t.id; renderAll(); updateActiveChips(); };
+        templateChips.appendChild(chip);
+      }
+    }
+    function updateActiveChips(){
+      document.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));
+      const idx = TEMPLATES.findIndex(t=>t.id===currentTemplate);
+      if(idx>-1) templateChips.children[idx].classList.add('active');
+    }
+
+    renderTemplateChips();
+
+    // ------- Fetch product flow -------
+    async function fetchWithFallback(url){
+      try{
+        const res = await fetch(url, {mode:'cors'});
+        if(!res.ok) throw new Error('HTTP '+res.status);
+        return await res.text();
+      }catch(err){
+        if(!state.proxyPrefix) throw err;
+        const proxied = state.proxyPrefix + url;
+        const res2 = await fetch(proxied);
+        if(!res2.ok) throw new Error('Proxy HTTP '+res2.status);
+        return await res2.text();
+      }
+    }
+
+    function absUrl(base, maybe){ try { return new URL(maybe, base).href; } catch { return maybe; } }
+
+    async function handleURL(url){
+      $('#generateBtn').disabled = true;
+      $('#controls').classList.add('hidden');
+      const html = await fetchWithFallback(url);
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html,'text/html');
+
+      // JSON-LD first
+      const p = parseJSONLD(doc) || {};
+      const m = extractMeta(doc);
+      const name = p.name || m.title || 'Product';
+      const desc = sanitize((p.description||m.description||'').slice(0,300));
+      const offers = p.offers || {};
+      const price = offers.priceCurrency && offers.price ? `${offers.price} ${offers.priceCurrency}` : (offers.price || '');
+      let images = [];
+      if(p.image){ images = Array.isArray(p.image)?p.image:[p.image]; }
+      if(m.image && !images.length) images=[m.image];
+      images = images.map(u=>absUrl(url,u));
+      if(!images.length){
+        // try any <img>
+        images = Array.from(doc.images).slice(0,3).map(i=>absUrl(url,i.src));
+      }
+      const brandName = (p.brand && (p.brand.name||p.brand)) || m.site || new URL(url).hostname.replace('www.','');
+      const logo = absUrl(url, doc.querySelector('link[rel~="icon"]')?.href || '/favicon.ico');
+
+      state.product = {url, name, desc, price, brandName};
+      state.images = images;
+      state.brand = {name: brandName, logo};
+
+      // Palette detection
+      const paletteImg = $('#paletteImg').value || images[0] || logo;
+      state.palette = await dominantColorsFromImage(paletteImg);
+
+      // Update UI
+      $('#prodImg').src = images[0] || logo;
+      $('#prodTitle').textContent = name;
+      $('#prodPrice').textContent = price || '—';
+      $('#prodBrand').textContent = brandName;
+      $('#prodDesc').textContent = desc || '—';
+      $('#paletteA').textContent = state.palette[0]; $('#paletteA').style.borderColor = state.palette[0];
+      $('#paletteB').textContent = state.palette[1]||''; $('#paletteB').style.borderColor = state.palette[1]||'#2a3268';
+      $('#paletteC').textContent = state.palette[2]||''; $('#paletteC').style.borderColor = state.palette[2]||'#2a3268';
+
+      productBox.classList.remove('hidden');
+      controls.classList.remove('hidden');
+      $('#accent').value = state.palette[0];
+      $('#headline').value = suggestHeadline(state);
+      $('#body').value = suggestBody(state);
+      $('#captions').value = suggestCaptions(state);
+      $('#logoUrl').value = logo;
+      $('#generateBtn').disabled = false;
+      renderAll();
+    }
+
+    function suggestHeadline(state){
+      const p = state.product; if(!p) return '';
+      const deal = p.price?`from ${p.price}`:'';
+      return `${p.name} ${deal}`.trim().slice(0,60);
+    }
+    function suggestBody(state){
+      const p = state.product; if(!p) return '';
+      const bits = [p.desc||'', 'Fast shipping', '30‑day returns'];
+      return bits.filter(Boolean).slice(0,3).join(' • ');
+    }
+    function suggestCaptions(state){
+      const p = state.product; if(!p) return '';
+      const base = `${p.name}: ${p.desc?.slice(0,140)||''}`.trim();
+      const tags = ['#ad','#newin','#deal','#[brand]','#onlineshopping','#reels'];
+      return [
+        `IG Feed: ${base} — Shop the link in bio.`,
+        `Story: Tap to ${$('#cta').value||'Shop now'} • ${p.brandName}`,
+        `TikTok: ${base} ${tags.join(' ')}`
+      ].join('\n\n');
+    }
+
+    // ------- Rendering -------
+    async function drawCard(canvas, tplId){
+      const ctx = canvas.getContext('2d');
+      const {w,h} = getSize($('#size').value);
+      canvas.width = w; canvas.height = h;
+      ctx.clearRect(0,0,w,h);
+
+      const acc = $('#accent').value || state.palette[0];
+      const [p0,p1,p2] = state.palette;
+
+      // Background
+      if(tplId==='neo'){
+        ctx.fillStyle = '#0a0f24'; ctx.fillRect(0,0,w,h);
+        // neon grid
+        ctx.strokeStyle = acc + '33'; ctx.lineWidth = 1;
+        const step = Math.round(w/12);
+        for(let x=0;x<w;x+=step){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+        for(let y=0;y<h;y+=step){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+        const g = gradient(ctx,w,h,acc);
+        ctx.fillStyle = g; ctx.globalAlpha = .35; ctx.fillRect(0,0,w,h); ctx.globalAlpha = 1;
+      }
+      else if(tplId==='gloss'){
+        const g = ctx.createLinearGradient(0,0,w,h); g.addColorStop(0,'#0b0f1f'); g.addColorStop(1,p0);
+        ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+        // gloss blob
+        ctx.fillStyle = 'rgba(255,255,255,.08)';
+        ctx.beginPath(); ctx.ellipse(w*0.7,h*0.2,w*0.5,h*0.25,0,0,Math.PI*2); ctx.fill();
+      }
+      else if(tplId==='minimal'){
+        ctx.fillStyle='#0b0f1f'; ctx.fillRect(0,0,w,h);
+        ctx.fillStyle=p2||'#e6ecff'; ctx.fillRect(0,0,w,Math.max(40,h*0.1));
+      }
+      else if(tplId==='poster'){
+        ctx.fillStyle='#0b0f1f'; ctx.fillRect(0,0,w,h);
+        // big diagonal accent
+        ctx.fillStyle=acc; ctx.globalAlpha=.2; ctx.beginPath(); ctx.moveTo(0,h*0.3); ctx.lineTo(w,h*0.1); ctx.lineTo(w,h*0.6); ctx.lineTo(0,h*0.8); ctx.closePath(); ctx.fill(); ctx.globalAlpha=1;
+      }
+
+      // Load product image
+      const src = state.images[0] || state.brand.logo;
+      const img = await loadImage(src);
+
+      // Place product
+      const margin = Math.round(Math.min(w,h)*0.06);
+      const imgW = Math.min(w*0.5, img.naturalWidth);
+      const imgH = imgW * (img.naturalHeight/img.naturalWidth);
+      const imgX = margin; const imgY = Math.max(margin, (h-imgH)/2);
+      ctx.drawImage(img, imgX, imgY, imgW, imgH);
+
+      // Text block
+      const title = $('#headline').value || state.product?.name || '';
+      const body = $('#body').value || state.product?.desc || '';
+      const cta = $('#cta').value || 'Shop now';
+      const discount = $('#discount').value || '';
+
+      const blockX = imgX + imgW + margin;
+      const blockW = w - blockX - margin;
+
+      // Title
+      ctx.fillStyle = '#eaf0ff';
+      let tSize = fitText(ctx, title, blockW, Math.round(h*0.08));
+      ctx.font = `800 ${tSize}px Inter, system-ui`;
+      ctx.fillText(title, blockX, imgY + tSize);
+
+      // Body
+      ctx.font = `500 ${Math.round(tSize*0.45)}px Inter, system-ui`;
+      ctx.fillStyle = 'rgba(230,236,255,.85)';
+      const afterBodyY = wrapText(ctx, body, blockX, imgY + tSize + 18, blockW, Math.round(tSize*0.6));
+
+      // Discount badge
+      if(discount){
+        const badge = discount.toUpperCase();
+        ctx.font = `900 ${Math.round(tSize*0.6)}px Inter, system-ui`;
+        const bw = ctx.measureText(badge).width + 22;
+        const bh = Math.round(tSize*0.9);
+        const bx = blockX; const by = afterBodyY + 12;
+        ctx.fillStyle = acc; roundRect(ctx,bx,by,bw,bh,12,true,false);
+        ctx.fillStyle = '#0b0f1f'; ctx.fillText(badge, bx+12, by + bh*0.72);
+      }
+
+      // CTA button
+      const btnY = h - margin - Math.round(tSize*1.1);
+      const btnText = cta;
+      ctx.font = `800 ${Math.round(tSize*0.55)}px Inter, system-ui`;
+      const bW = ctx.measureText(btnText).width + 40;
+      const bH = Math.round(tSize*0.95);
+      const bX = w - margin - bW;
+      ctx.fillStyle = '#0c1230';
+      roundRect(ctx,bX,btnY,bW,bH,12,true,false);
+      // border glow
+      ctx.strokeStyle = acc; ctx.lineWidth = 3; roundRect(ctx,bX,btnY,bW,bH,12,false,true);
+      ctx.fillStyle = '#eaf0ff'; ctx.fillText(btnText, bX + 20, btnY + bH*0.72);
+
+      // Brand logo (small)
+      try{
+        const logoImg = await loadImage($('#logoUrl').value || state.brand.logo);
+        const lw = Math.min(120, Math.round(w*0.12));
+        const lh = lw * (logoImg.naturalHeight/logoImg.naturalWidth);
+        const lX = w - lw - margin; const lY = margin;
+        ctx.globalAlpha=.85; ctx.drawImage(logoImg,lX,lY,lw,lh); ctx.globalAlpha=1;
+      }catch{}
+
+      // Price tag
+      if(state.product?.price){
+        ctx.font = `800 ${Math.round(tSize*0.55)}px Inter, system-ui`;
+        const pt = state.product.price;
+        const pw = ctx.measureText(pt).width + 16;
+        const ph = Math.round(tSize*0.9);
+        const px = blockX; const py = h - ph - margin;
+        ctx.fillStyle = 'rgba(255,255,255,.09)'; roundRect(ctx,px,py,pw,ph,10,true,false);
+        ctx.fillStyle = '#cfe1ff'; ctx.fillText(pt, px+10, py+ph*0.72);
+      }
+
+    }
+
+    function roundRect(ctx, x, y, w, h, r, fill, stroke){
+      if (typeof r === 'number') r = {tl:r, tr:r, br:r, bl:r};
+      ctx.beginPath();
+      ctx.moveTo(x + r.tl, y);
+      ctx.lineTo(x + w - r.tr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r.tr);
+      ctx.lineTo(x + w, y + h - r.br);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r.br, y + h);
+      ctx.lineTo(x + r.bl, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r.bl);
+      ctx.lineTo(x, y + r.tl);
+      ctx.quadraticCurveTo(x, y, x + r.tl, y);
+      ctx.closePath();
+      if (fill) ctx.fill();
+      if (stroke) ctx.stroke();
+    }
+
+    function loadImage(url){
+      return new Promise((resolve,reject)=>{
+        const img = new Image(); img.crossOrigin='anonymous'; img.src=url;
+        img.onload = ()=> resolve(img);
+        img.onerror = reject;
+      });
+    }
+
+    async function renderAll(){
+      if(!state.product) return;
+      await drawCard(canvases[0], currentTemplate);
+      const altTpl = TEMPLATES.find(t=>t.id!==currentTemplate)?.id || 'gloss';
+      await drawCard(canvases[1], altTpl);
+    }
+
+    // ------- Downloads & captions -------
+    function downloadCanvas(c, name){
+      const a = document.createElement('a');
+      a.download = name; a.href = c.toDataURL('image/png'); a.click();
+    }
+
+    function downloadAll(){
+      const base = (state.product?.name||'product').replace(/[^a-z0-9]+/gi,'-').toLowerCase();
+      canvases.forEach((c,i)=>downloadCanvas(c, `${base}-${i+1}.png`));
+    }
+
+    // ------- Events -------
+    urlForm.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      try{
+        state.proxyPrefix = $('#proxyPrefix').value.trim();
+        await handleURL($('#productUrl').value.trim());
+      }catch(err){ alert('Fetch failed. Try setting a CORS proxy in Settings.\n'+err); }
+    });
+
+    $('#demoBtn').addEventListener('click', async ()=>{
+      // Demo product (static open page for easier CORS):
+      const demo = 'https://store.ui.dev/collections/all/products/speckled-mug';
+      $('#productUrl').value = demo; state.proxyPrefix = $('#proxyPrefix').value.trim();
+      try{ await handleURL(demo); }catch(e){ alert('Demo fetch failed — set CORS proxy in Settings.'); }
+    });
+
+    $('#renderBtn').addEventListener('click', renderAll);
+    $('#downloadBtn').addEventListener('click', downloadAll);
+
+    $('#copyCaptionsBtn').addEventListener('click', ()=>{
+      const text = $('#captions').value || suggestCaptions(state);
+      navigator.clipboard.writeText(text).then(()=> showToast('Captions copied')); 
+    });
+
+    $('#settingsBtn').addEventListener('click', ()=> $('#settings').showModal());
+
+    $('#generateBtn').addEventListener('click', ()=>{
+      // Quick regenerations using new copy templates
+      $('#headline').value = suggestHeadline(state);
+      $('#body').value = suggestBody(state);
+      $('#captions').value = suggestCaptions(state);
+      renderAll();
+    });
+
+  </script>
+</body>
+</html>
